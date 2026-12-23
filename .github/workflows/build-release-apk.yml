@@ -1,0 +1,100 @@
+name: Build Release APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release-apk:
+    name: Assemble & Publish Standalone APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare release signing keystore
+        id: keystore
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$UPLOAD_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "Using repository signing secrets..."
+            echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "${{ github.workspace }}/my-upload-key.jks"
+            echo "KEYSTORE_PATH=${{ github.workspace }}/my-upload-key.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "mode=secret" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Signing secrets (UPLOAD_KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) not set; generating a temporary CI keystore so a standalone installable APK is still built."
+            TEMP_PASS="ci-temp-$(date +%s)"
+            keytool -genkeypair -v \
+              -keystore "${{ github.workspace }}/my-upload-key.jks" \
+              -alias upload \
+              -keyalg RSA -keysize 2048 -validity 365 \
+              -storepass "$TEMP_PASS" -keypass "$TEMP_PASS" \
+              -dname "CN=Alderwyck,O=CI Build,C=US"
+            echo "KEYSTORE_PATH=${{ github.workspace }}/my-upload-key.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$TEMP_PASS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$TEMP_PASS" >> "$GITHUB_ENV"
+            echo "mode=ephemeral" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Ensure gradlew is executable
+        run: chmod +x ./gradlew
+
+      - name: Build Release APK
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Rename standalone APK output
+        run: |
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "ERROR: Expected release APK not found at $APK_PATH"
+            ls -la app/build/outputs/apk/release/ || true
+            exit 1
+          fi
+          cp "$APK_PATH" "Alderwyck-release.apk"
+          ls -lh Alderwyck-release.apk
+
+      - name: Publish standalone APK directly to GitHub Releases (not a zip)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('release-build-{0}', github.run_number) }}
+          name: "Alderwyck APK Build #${{ github.run_number }}"
+          body: |
+            Standalone Android release APK (**direct `.apk` download, not zipped**).
+            - Signing mode: `${{ steps.keystore.outputs.mode }}`
+            - Commit: `${{ github.sha }}`
+
+            *Tip: For permanent Play Store / update-compatible signing, add `UPLOAD_KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` in repository Settings -> Secrets and variables -> Actions.*
+          files: Alderwyck-release.apk
+          prerelease: false
+          make_latest: "true"
+
+      - name: Write build summary
+        run: |
+          echo "### Alderwyck Release APK Built" >> "$GITHUB_STEP_SUMMARY"
+          echo "Download **Alderwyck-release.apk** directly from the **Releases** tab (standalone `.apk`, not a zip archive)." >> "$GITHUB_STEP_SUMMARY"

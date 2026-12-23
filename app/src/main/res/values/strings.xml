@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">Alderwyck</string>
+    <string name="tagline">Chronicles of the Wand</string>
+    <string name="btn_begin_term">Begin Term</string>
+    <string name="btn_enter_hall">Enter Great Hall</string>
+    <string name="btn_start_duel">Enter Duel</string>
+    <string name="btn_daily_skirmish">Daily Skirmish</string>
+    <string name="btn_practice_rune">Practice Slate</string>
+    <string name="btn_upgrade">Upgrade</string>
+    <string name="btn_continue">Continue</string>
+    <string name="btn_back">Back</string>
+    <string name="btn_retry">Duel Again</string>
+    <string name="btn_resort">Re-Sort &amp; New Term</string>
+    <string name="nav_hall">Great Hall</string>
+    <string name="nav_quests">Quests</string>
+    <string name="nav_grimoire">Grimoire</string>
+    <string name="nav_cup">House Cup</string>
+    <string name="cd_crest">House crest emblem</string>
+    <string name="cd_rival_portrait">Rival duelist portrait</string>
+    <string name="cd_guardian_portrait">Stone gargoyle guardian</string>
+    <string name="cd_hall_backdrop">Candlelit Gothic great hall</string>
+    <string name="cd_sorting_backdrop">Enchanted sorting chamber with astrolabe</string>
+    <string name="cd_rune_canvas">Interactive wand spell gesture canvas</string>
+</resources>
